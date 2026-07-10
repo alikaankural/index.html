@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vocab Trainer</title>
+<style>
+  :root {
+    --good: #16a34a;
+    --bad: #dc2626;
+  }
+  /* German flag theme: black / red / gold */
+  body[data-theme="german"] {
+    --accent: #d00000;
+    --accent-dark: #a80000;
+    --heading: #1a1a1a;
+    --bg-a: #fff8e1;
+    --bg-b: #ffe9e9;
+    --chip-active-bg: #fff3cd;
+    --count-active: #b8860b;
+    --timer-grad: linear-gradient(90deg, #1a1a1a, #d00000, #ffce00);
+  }
+  /* UK flag theme: navy / red / white */
+  body[data-theme="entr"] {
+    --accent: #012169;
+    --accent-dark: #001a52;
+    --heading: #012169;
+    --bg-a: #e9eef9;
+    --bg-b: #fdedf0;
+    --chip-active-bg: #e8edf9;
+    --count-active: #4a6bb5;
+    --timer-grad: linear-gradient(90deg, #012169, #c8102e);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(135deg, var(--bg-a), var(--bg-b));
+    color: #1f2937;
+    padding: 20px;
+  }
+  .card {
+    position: relative;
+    background: #fff;
+    border-radius: 20px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12);
+    padding: 40px;
+    width: 420px;
+    max-width: 100%;
+    text-align: center;
+    transition: width 0.25s ease;
+  }
+  .card.playing { width: 660px; }
+  .flag-badge {
+    position: absolute;
+    top: 14px;
+    right: 18px;
+    font-size: 1.7rem;
+    line-height: 1;
+    user-select: none;
+  }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; color: var(--heading); }
+  .subtitle { color: #6b7280; font-size: 0.9rem; margin-bottom: 24px; }
+  .hidden { display: none !important; }
+
+  .segmented {
+    display: flex;
+    background: #f3f4f6;
+    border-radius: 12px;
+    padding: 4px;
+    margin-bottom: 20px;
+  }
+  .segmented button {
+    flex: 1;
+    border: none;
+    background: transparent;
+    padding: 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: #6b7280;
+    transition: background 0.15s, color 0.15s;
+  }
+  .segmented button.active { background: var(--accent); color: #fff; }
+
+  .settings-row { display: flex; gap: 8px; margin-bottom: 20px; }
+  .setting-btn {
+    flex: 1;
+    border: 1px solid #e5e7eb;
+    background: #f3f4f6;
+    border-radius: 10px;
+    padding: 9px 6px;
+    cursor: pointer;
+    font-family: inherit;
+    font-weight: 600;
+    font-size: 0.78rem;
+    color: #6b7280;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .setting-btn.on {
+    background: var(--chip-active-bg);
+    border-color: var(--accent);
+    color: var(--heading);
+  }
+
+  .categories-label {
+    text-align: left;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #9ca3af;
+    margin-bottom: 6px;
+  }
+  .categories-box {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+    text-align: left;
+  }
+  .category-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #f3f4f6;
+    border: 1px solid #e5e7eb;
+    border-radius: 999px;
+    padding: 6px 12px 6px 10px;
+    cursor: pointer;
+    font-size: 0.82rem;
+    color: #374151;
+    user-select: none;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .category-chip input { margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .category-chip.checked { background: var(--chip-active-bg); border-color: var(--accent); color: var(--heading); font-weight: 600; }
+  .category-chip .count { color: #9ca3af; font-weight: 400; }
+  .category-chip.checked .count { color: var(--count-active); }
+  .category-chip.all-chip { border-style: dashed; }
+  .categories-hint { font-size: 0.72rem; color: #9ca3af; margin: -12px 0 16px; text-align: left; }
+
+  .field-row { display: flex; gap: 12px; margin-bottom: 22px; }
+  .field { flex: 1; text-align: left; }
+  .field label {
+    display: block;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #9ca3af;
+    margin-bottom: 6px;
+  }
+  .field input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid #e5e7eb;
+    font-size: 1rem;
+    font-family: inherit;
+  }
+  .field input:focus { outline: none; border-color: var(--accent); }
+
+  .btn-primary {
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 12px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn-primary:hover { background: var(--accent-dark); }
+
+  .round-info {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    color: #9ca3af;
+    margin-bottom: 18px;
+  }
+  .prompt-label { font-size: 0.85rem; color: #9ca3af; margin-bottom: 6px; }
+  .prompt-image {
+    display: block;
+    max-width: 100%;
+    max-height: 420px;
+    margin: 0 auto 14px;
+    border-radius: 14px;
+  }
+  .prompt-word {
+    font-size: 2.1rem;
+    font-weight: 800;
+    color: var(--heading);
+    margin-bottom: 22px;
+    min-height: 2.6rem;
+    word-break: break-word;
+  }
+
+  .timer-track {
+    height: 6px;
+    border-radius: 999px;
+    background: #e5e7eb;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+  .timer-fill {
+    height: 100%;
+    width: 100%;
+    background: var(--timer-grad);
+  }
+
+  #answer-input {
+    width: 100%;
+    padding: 14px 16px;
+    font-size: 1.1rem;
+    border-radius: 12px;
+    border: 2px solid #e5e7eb;
+    text-align: center;
+    font-family: inherit;
+  }
+  #answer-input:focus { outline: none; border-color: var(--accent); }
+  #answer-input:disabled { background: #f9fafb; }
+
+  .hint { font-size: 0.75rem; color: #9ca3af; margin-top: 12px; }
+
+  .feedback {
+    min-height: 1.4rem;
+    margin-top: 16px;
+    font-weight: 600;
+    font-size: 0.95rem;
+  }
+  .feedback.correct { color: var(--good); }
+  .feedback.wrong { color: var(--bad); }
+
+  .score-big { font-size: 3rem; font-weight: 800; color: var(--accent); margin: 12px 0; }
+  .score-sub { color: #6b7280; margin-bottom: 24px; }
+
+  #load-error {
+    color: var(--bad);
+    font-size: 0.85rem;
+    margin-top: 16px;
+    line-height: 1.5;
+  }
+  code {
+    background: #f3f4f6;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: 0.85em;
+  }
+</style>
+</head>
+<body data-theme="german">
+
+<div class="card">
+  <div class="flag-badge" id="flag-badge">🇩🇪</div>
+
+  <!-- Setup screen -->
+  <div id="setup-screen">
+    <h1 id="setup-title">German Vocab Trainer</h1>
+    <div class="subtitle">Read the word, type the translation.</div>
+
+    <div class="segmented" id="mode-toggle">
+      <button type="button" data-game="german" class="active">German</button>
+      <button type="button" data-game="entr">English ↔ Türkçe</button>
+    </div>
+
+    <div class="segmented" id="lang-toggle">
+      <button type="button" data-lang="en" class="active">English</button>
+      <button type="button" data-lang="tr">Türkçe</button>
+    </div>
+
+    <div class="segmented" id="direction-toggle">
+      <button type="button" data-dir="toGerman" class="active">Foreign → German</button>
+      <button type="button" data-dir="fromGerman">German → Foreign</button>
+    </div>
+
+    <div class="segmented hidden" id="entr-direction-toggle">
+      <button type="button" data-dir="enToTr" class="active">English → Türkçe</button>
+      <button type="button" data-dir="trToEn">Türkçe → English</button>
+    </div>
+
+    <div class="segmented hidden" id="voice-toggle">
+      <button type="button" data-voice="on" class="active">🔊 Voice on</button>
+      <button type="button" data-voice="off">🔇 Voice off</button>
+    </div>
+
+    <div class="categories-label">Settings</div>
+    <div class="settings-row">
+      <button type="button" class="setting-btn" id="arcade-btn">⚡ Arcade: off</button>
+      <button type="button" class="setting-btn on" id="images-btn">🖼️ Images: on</button>
+      <button type="button" class="setting-btn on" id="sfx-btn">🔔 Sounds: on</button>
+    </div>
+
+    <div class="categories-label">Categories</div>
+    <div class="categories-box" id="categories-box"></div>
+    <div class="categories-hint" id="categories-hint"></div>
+
+    <div class="field-row">
+      <div class="field">
+        <label for="rounds-input">Rounds</label>
+        <input type="number" id="rounds-input" min="1" placeholder="All words">
+      </div>
+    </div>
+
+    <div class="segmented" id="time-mode-toggle">
+      <button type="button" data-mode="fixed" class="active">Fixed time</button>
+      <button type="button" data-mode="adaptive">By word length</button>
+    </div>
+
+    <div class="field-row" id="fixed-time-row">
+      <div class="field">
+        <label for="time-input">Seconds / word</label>
+        <input type="number" id="time-input" min="1" value="8">
+      </div>
+    </div>
+
+    <div class="field-row hidden" id="adaptive-time-row">
+      <div class="field">
+        <label for="base-time-input">Base seconds</label>
+        <input type="number" id="base-time-input" min="0" step="0.5" value="2.5">
+      </div>
+      <div class="field">
+        <label for="per-char-input">Sec / letter</label>
+        <input type="number" id="per-char-input" min="0" step="0.05" value="0.35">
+      </div>
+    </div>
+
+    <button type="button" class="btn-primary" id="start-btn">Start</button>
+    <div id="load-error" class="hidden"></div>
+  </div>
+
+  <!-- Game screen -->
+  <div id="game-screen" class="hidden">
+    <div class="round-info">
+      <span id="round-counter">1 / 10</span>
+      <span id="score-counter">Score: 0</span>
+    </div>
+    <div class="prompt-label" id="prompt-lang-label">English</div>
+    <img id="prompt-image" class="prompt-image hidden" alt="">
+    <div class="prompt-word" id="prompt-word"></div>
+
+    <div class="timer-track"><div class="timer-fill" id="timer-fill"></div></div>
+
+    <form id="answer-form" autocomplete="off">
+      <input type="text" id="answer-input" placeholder="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    </form>
+    <div class="hint" id="hint-text"></div>
+    <div class="feedback" id="feedback"></div>
+  </div>
+
+  <!-- End screen -->
+  <div id="end-screen" class="hidden">
+    <h1>Session complete!</h1>
+    <div class="score-big" id="final-score">0/0</div>
+    <div class="score-sub" id="final-score-sub"></div>
+    <button type="button" class="btn-primary" id="again-btn">Play again</button>
+  </div>
+
+</div>
+
+<script>
+/* WORDS_CSV_START */
+const WORDS_CSV = `german,english,turkish,category,emoji
+die Handfläche,palm,avuç içi,body,
+die Schwester,sister,kız kardeş,family,
+die Frau,woman,kadın,family,
+der Schädel,skull,kafatası,body,
+sterben,dying,ölmek,family,
+traurig,sad,üzgün,family,
+die Fußsohle,sole,ayak tabanı,body,
+der Knochen,bone,kemik,body,
+glücklich,happy,mutlu,family,
+die Bauchmuskeln,abs,karın kasları,body,
+die Wirbelsäule,spine,omurga,body,
+die Freundin,girlfriend,kız arkadaş,family,
+der Zeh,toe,ayak parmağı,body,
+heiraten,marrying,evlenmek,family,
+geboren werden,being born,doğmak,family,
+der Arm,arm,kol,body,
+die Hand,hand,el,body,
+der Nerv,nerve,sinir,body,
+der Magen,stomach,mide,body,
+die Leber,liver,karaciğer,body,
+die Lunge,lung,akciğer,body,
+der Kopf,head,kafa,body,
+die Zunge,tongue,dil,body,
+das Herz,heart,kalp,body,
+der Brustmuskel,chest muscle,göğüs kası,body,
+der Bizeps,biceps,pazı,body,
+der Stirnmuskel,forehead muscle,alın kası,body,
+lachen,laughing,gülmek,family,
+der Bruder,brother,erkek kardeş,family,
+der Mann,man,adam,family,
+die Eltern,parents,ebeveynler,family,
+die Mutter,mother,anne,family,
+der Vater,father,baba,family,
+die Kinder,children,çocuklar,family,
+der Nachbar,neighbor,komşu,family,
+der Kollege,colleague,iş arkadaşı,family,
+der Freund,boyfriend,erkek arkadaş,family,
+der Kieferknochen,jawbone,çene kemiği,body,
+die Rippe,rib,kaburga,body,
+die Ferse,heel,topuk,body,
+der Knöchel,ankle,ayak bileği,body,
+sich verlieben,falling in love,aşık olmak,family,
+die Hochzeit,wedding,düğün,family,
+der Geburtstag,birthday,doğum günü,family,
+das Geschenk,gift,hediye,family,
+das Handgelenk,wrist,el bileği,body,
+der Fingernagel,fingernail,tırnak,body,
+der Daumen,thumb,başparmak,body,
+der Hals,neck,boyun,body,
+das Bein,leg,bacak,body,
+das Knie,knee,diz,body,
+die Nase,nose,burun,body,
+das Haar,hair,saç,body,
+das Ohr,ear,kulak,body,
+das Auge,eye,göz,body,
+weinen,crying,ağlamak,family,
+das Eisen,iron,demir,metals,
+das Gold,gold,altın,metals,
+das Silber,silver,gümüş,metals,
+das Kupfer,copper,bakır,metals,
+der Granit,granite,granit,metals,
+der Rubin,ruby,yakut,metals,
+der Marmor,marble,mermer,metals,
+der Diamant,diamond,elmas,metals,
+der Smaragd,emerald,zümrüt,metals,
+die Kohle,coal,kömür,metals,
+der Wolf,wolf,kurt,animals,
+der Skorpion,scorpion,akrep,animals,
+der Elefant,elephant,fil,animals,
+der Frosch,frog,kurbağa,animals,
+der Bär,bear,ayı,animals,
+das Krokodil,crocodile,timsah,animals,
+das Eichhörnchen,squirrel,sincap,animals,
+die Maus,mouse,fare,animals,
+die Schlange,snake,yılan,animals,
+der Pinguin,penguin,penguen,animals,
+das Zebra,zebra,zebra,animals,
+der Fuchs,fox,tilki,animals,
+die Ameise,ant,karınca,animals,
+der Löwe,lion,aslan,animals,
+der Affe,monkey,maymun,animals,
+der Flamingo,flamingo,flamingo,animals,
+das Kaninchen,rabbit,tavşan,animals,
+die Giraffe,giraffe,zürafa,animals,
+der Papagei,parrot,papağan,animals,
+der Hund,dog,köpek,animals,
+das Kamel,camel,deve,animals,
+der Tiger,tiger,kaplan,animals,
+der Schmetterling,butterfly,kelebek,animals,
+die Spinne,spider,örümcek,animals,
+die Katze,cat,kedi,animals,
+die Biene,bee,arı,animals,
+die Straße,street,sokak,buildings,
+das Theater,theater,tiyatro,buildings,
+der Parkplatz,parking lot,otopark,buildings,
+die Kirche,church,kilise,buildings,
+der Wolkenkratzer,skyscraper,gökdelen,buildings,
+der Turm,tower,kule,buildings,
+die Kathedrale,cathedral,katedral,buildings,
+der Tempel,temple,tapınak,buildings,
+die Burg,castle,kale,buildings,
+der Laden,shop,dükkan,buildings,
+die Fabrik,factory,fabrika,buildings,
+das Dorf,village,köy,buildings,
+das Gebäude,building,bina,buildings,
+der Vulkan,volcano,yanardağ,nature,
+der Stamm,tree trunk,ağaç gövdesi,nature,
+die Rinde,bark,ağaç kabuğu,nature,
+der Fluss,river,nehir,nature,
+der Kontinent,continent,kıta,nature,
+der Baum,tree,ağaç,nature,
+der Zweig,twig,ince dal,nature,
+der Ast,branch,dal,nature,
+die Eiche,oak,meşe,nature,
+die Sonne,sun,güneş,nature,
+der Berg,mountain,dağ,nature,
+der Wald,forest,orman,nature,
+die Wurzel,root,kök,nature,
+das Blatt,leaf,yaprak,nature,
+die Erde,earth,toprak,nature,
+der See,lake,göl,nature,
+die Wüste,desert,çöl,nature,
+die Lava,lava,lav,nature,
+der Ozean,ocean,okyanus,nature,
+die Insel,island,ada,nature,
+das Meer,sea,deniz,nature,
+das Land,country,ülke,nature,
+der Westen,west,batı,nature,
+der Osten,east,doğu,nature,
+der Norden,north,kuzey,nature,
+der Süden,south,güney,nature,
+die Hauptstadt,capital city,başkent,nature,
+die Nation,nation,ulus,nature,
+bewölkt,cloudy,bulutlu,weather,
+der Frost,frost,don,weather,
+der Regenbogen,rainbow,gökkuşağı,weather,
+der dichte Nebel,thick fog,yoğun sis,weather,
+der Regen,rain,yağmur,weather,
+windig,windy,rüzgarlı,weather,
+sonnig,sunny,güneşli,weather,
+der feine Nebel,light mist,hafif sis,weather,
+der Astronaut,astronaut,astronot,weather,
+der Planet,planet,gezegen,weather,
+der Asteroid,asteroid,asteroit,weather,
+der Mond,moon,ay,weather,
+der Satellit,satellite,uydu,weather,
+der Stern,star,yıldız,weather,
+die Lehrerin,teacher,öğretmen,school,
+das Mikroskop,microscope,mikroskop,school,
+das Labor,laboratory,laboratuvar,school,
+der Versuch,experiment,deney,school,
+die Dissertation,dissertation,tez,school,
+addieren,to add,toplamak,school,
+subtrahieren,to subtract,çıkarmak,school,
+ausleihen,to borrow,ödünç almak,school,
+vorbestellen,to pre-order,önceden ayırtmak,school,
+der Kreis,circle,daire,school,
+diskutieren,to discuss,tartışmak,school,
+das Reagenzglas,test tube,deney tüpü,school,
+der Zeitmesser,timer,kronometre,school,
+das Thermometer,thermometer,termometre,school,
+die Pipette,pipette,pipet,school,
+die Batterie,battery,pil,school,
+der Katalog,catalog,katalog,school,
+der Dozent,lecturer,öğretim görevlisi,school,
+der Hörsaal,lecture hall,amfi,school,
+das Heft,notebook,defter,school,
+die Tafel,blackboard,tahta,school,
+der Leserausweis,library card,kütüphane kartı,school,
+das Buch,book,kitap,school,
+die Bibliothek,library,kütüphane,school,
+der akademische Grad,academic degree,akademik derece,school,
+das Quadrat,square,kare,school,
+das Rechteck,rectangle,dikdörtgen,school,
+das Lineal,ruler,cetvel,school,
+die Länge,length,uzunluk,school,
+die Breite,width,genişlik,school,
+minus,minus,eksi,school,
+plus,plus,artı,school,
+der Schüler,pupil,öğrenci,school,
+fragen,to ask,sormak,school,
+lesen,to read,okumak,school,
+die Schultasche,school bag,okul çantası,school,
+lernen,to learn,öğrenmek,school,
+schreiben,to write,yazmak,school,
+zeichnen,to draw,çizmek,school,
+der Morgen,morning,sabah,time,
+die Uhr,clock,saat,time,
+jetzt,now,şimdi,time,
+die Sekunde,second,saniye,time,
+die Minute,minute,dakika,time,
+der Abend,evening,akşam,time,
+die Stunde,hour,saat,time,
+heute,today,bugün,time,
+gestern,yesterday,dün,time,
+morgen,tomorrow,yarın,time,
+das Wochenende,weekend,hafta sonu,time,
+der Monat,month,ay,time,
+der Tag,day,gün,time,
+das Datum,date,tarih,time,
+das Jahr,year,yıl,time,
+die Woche,week,hafta,time,
+eins,one,bir,numbers,
+zwei,two,iki,numbers,
+drei,three,üç,numbers,
+vier,four,dört,numbers,
+fünf,five,beş,numbers,
+sechs,six,altı,numbers,
+sieben,seven,yedi,numbers,
+acht,eight,sekiz,numbers,
+neun,nine,dokuz,numbers,
+zehn,ten,on,numbers,
+hundert,hundred,yüz,numbers,
+tausend,thousand,bin,numbers,
+eine Million,a million,bir milyon,numbers,
+der Liter,liter,litre,numbers,
+messen,to measure,ölçmek,numbers,
+der Kilometer,kilometer,kilometre,numbers,
+das Gramm,gram,gram,numbers,
+die Tonne,ton,ton,numbers,
+die Meile,mile,mil,numbers,
+das Kilogramm,kilogram,kilogram,numbers,
+der Meter,meter,metre,numbers,
+,businessman,iş adamı,office,
+,businesswoman,iş kadını,office,
+,manager,müdür,office,
+,hole punch,delgeç,office,
+,to reduce,küçültmek,office,
+,to copy,kopyalamak,office,
+,diary,ajanda,office,
+,client,müşteri,office,
+,to enlarge,büyütmek,office,
+,to print,yazdırmak,office,
+,desk,çalışma masası,office,
+,meeting,toplantı,office,
+,stapler,zımba,office,
+,wastebasket,çöp sepeti,office,
+,salary,maaş,office,
+,to save,kaydetmek,tech,
+,mouse,fare,tech,
+,key,tuş,tech,
+,to send,göndermek,tech,
+,to search,aramak,tech,
+,keyboard,klavye,tech,
+,website,web sitesi,tech,
+,browser,tarayıcı,tech,
+,folder,klasör,tech,
+,light,ışık,media,
+,camera,kamera,media,
+,radio,radyo,media,
+,actors,oyuncular,media,
+,reporter,muhabir,media,
+,news,haberler,media,
+,microphone,mikrofon,media,
+,lawyer,avukat,law,
+,criminal,suçlu,law,
+,cell,hücre,law,
+,suspect,şüpheli,law,
+,prison,hapishane,law,
+,judge,hakim,law,
+,witness,tanık,law,
+,donkey,eşek,farm,
+,herd,sürü,farm,
+,to plant,ekmek,farm,
+,goat,keçi,farm,
+,cockerel,horoz,farm,
+,chicken,tavuk,farm,
+,horse,at,farm,
+,sheep,koyun,farm,
+,cow,inek,farm,
+,farmer,çiftçi,farm,
+,to feed,beslemek,farm,
+,to milk,sağmak,farm,
+,barn,ahır,farm,
+,tractor,traktör,farm,
+,field,tarla,farm,
+,cement,çimento,construction,
+,shovel,kürek,construction,
+,crane,vinç,construction,
+,timber,kereste,construction,
+,ladder,merdiven,construction,
+,builder,inşaat işçisi,construction,
+,to build,inşa etmek,construction,
+,postman,postacı,jobs,
+,vet,veteriner,jobs,
+,architect,mimar,jobs,
+,policeman,polis,jobs,
+,bus driver,otobüs şoförü,jobs,
+,electrician,elektrikçi,jobs,
+,singer,şarkıcı,jobs,
+,soldier,asker,jobs,
+,sportsman,sporcu,jobs,
+,taxi driver,taksi şoförü,jobs,
+,fireman,itfaiyeci,jobs,
+,windscreen,ön cam,car,
+,bonnet,kaput,car,
+,convertible,üstü açılır araba,car,
+,petrol,benzin,car,
+,puncture,patlak lastik,car,
+,gearbox,vites kutusu,car,
+,handbrake,el freni,car,
+,mirror,ayna,car,
+,brake,fren,car,
+,steering wheel,direksiyon,car,
+,horn,korna,car,
+,boot,bagaj,car,
+,spare tire,yedek lastik,car,
+,diesel,dizel,car,
+,door,kapı,car,
+,automatic,otomatik,car,
+,garage,garaj,car,
+,wheels,tekerlekler,car,
+,airbag,hava yastığı,car,
+,headlights,farlar,car,
+,manual,manuel,car,
+,accelerator,gaz pedalı,car,
+,seat,koltuk,car,
+,tire,lastik,car,
+,engine,motor,car,
+,brake pedal,fren pedalı,car,
+,to park,park etmek,car,
+,to drive,sürmek,car,
+,helmet,kask,road,
+,mini bus,minibüs,road,
+,stop button,durma düğmesi,road,
+,map,harita,road,
+,junction,kavşak,road,
+,bus stop,otobüs durağı,road,
+,driver,sürücü,road,
+,bus ticket,otobüs bileti,road,
+,scooter,skuter,road,
+,traffic light,trafik ışığı,road,
+,lorry,kamyon,road,
+,knee pad,dizlik,bike,
+,toe clip,ayak klipsi,bike,
+,bicycle,bisiklet,bike,
+,pedal,pedal,bike,
+,chain,zincir,bike,
+,spoke,jant teli,bike,
+,handlebar,gidon,bike,
+,basket,sepet,bike,
+,road bike,yol bisikleti,bike,
+,saddle,sele,bike,
+,to fly,uçmak,air,
+,exit,çıkış,air,
+,flight attendant,uçuş görevlisi,air,
+,to take off,havalanmak,air,
+,airliner,yolcu uçağı,air,
+,to land,iniş yapmak,air,
+,pilot,pilot,air,
+,helicopter,helikopter,air,
+,row,sıra,air,
+,passenger,yolcu,air,
+,passport,pasaport,air,
+,to book a flight,rezervasyon yapmak,air,
+,connection,aktarma,air,
+,runway,pist,air,
+,baggage reclaim,bagaj teslim alanı,air,
+,to check in,check-in yapmak,air,
+,customs,gümrük,air,
+,to change,değiştirmek,train,
+,track,hat,train,
+,electric train,elektrikli tren,train,
+,train station,tren istasyonu,train,
+,delay,gecikme,train,
+,platform,peron,train,
+,rail,ray,train,
+,carriage,vagon,train,
+,radar,radar,boat,
+,captain,kaptan,boat,
+,yacht,yat,boat,
+,deck,güverte,boat,
+,cabin,kabin,boat,
+,submarine,denizaltı,boat,
+,anchor,çapa,boat,
+,lifeboat,cankurtaran botu,boat,
+,to board,binmek,boat,
+,coastguard,sahil güvenlik,boat,
+,container,konteyner,boat,
+,to disembark,inmek,boat,
+,lighthouse,deniz feneri,boat,
+,I,ben,pronouns,
+,you,sen,pronouns,
+,he,o (erkek),pronouns,
+,she,o (kadın),pronouns,
+,it,o (nesne),pronouns,
+,we,biz,pronouns,
+,you all,siz,pronouns,
+,they,onlar,pronouns,
+`;
+/* WORDS_CSV_END */
+(function () {
+  const ARTICLES = ["der ", "die ", "das "];
+  // German umlauts/ß plus Turkish special letters, so answers can be typed on any keyboard.
+  const CHAR_SUBSTITUTES = { "ß": "ss", "ä": "a", "ö": "o", "ü": "u", "ç": "c", "ş": "s", "ğ": "g", "ı": "i" };
+  const MAX_ATTEMPTS = 2;
+
+  function normalize(word) {
+    word = word.toLowerCase().trim();
+    // Parenthetical hints like "o (erkek)" are disambiguation, not part of the answer.
+    word = word.replace(/\s*\([^)]*\)/g, "").trim();
+    for (const article of ARTICLES) {
+      if (word.startsWith(article)) { word = word.slice(article.length); break; }
+    }
+    for (const [special, plain] of Object.entries(CHAR_SUBSTITUTES)) {
+      word = word.split(special).join(plain);
+    }
+    return word;
+  }
+
+  function parseCSV(text) {
+    const rows = [];
+    let row = [], field = "", inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (inQuotes) {
+        if (c === '"') {
+          if (text[i + 1] === '"') { field += '"'; i++; }
+          else { inQuotes = false; }
+        } else field += c;
+      } else if (c === '"') {
+        inQuotes = true;
+      } else if (c === ",") {
+        row.push(field); field = "";
+      } else if (c === "\n") {
+        row.push(field); field = ""; rows.push(row); row = [];
+      } else if (c === "\r") {
+        // skip, handled by \n
+      } else {
+        field += c;
+      }
+    }
+    if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
+    return rows.filter(r => r.some(f => f.trim() !== ""));
+  }
+
+  const CATEGORY_LABELS = {
+    metals: "Metals & Gemstones",
+    animals: "Animals",
+    buildings: "Buildings & Places",
+    nature: "Nature & Geography",
+    weather: "Weather & Sky",
+    school: "School, Science & Math",
+    family: "Family, Life & Emotions",
+    body: "Human Body",
+    time: "Time & Calendar",
+    numbers: "Numbers & Units",
+    office: "Office & Business",
+    tech: "Computers & Internet",
+    media: "Media & TV",
+    law: "Law & Crime",
+    farm: "Farm & Countryside",
+    construction: "Construction",
+    jobs: "Jobs & Professions",
+    car: "Cars & Driving",
+    road: "Buses & Road",
+    bike: "Bicycles",
+    air: "Air Travel",
+    train: "Trains",
+    boat: "Boats & Sea",
+    pronouns: "Personal Pronouns",
+  };
+
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  // ----- Elements -----
+  const card = document.querySelector(".card");
+  const setupScreen = document.getElementById("setup-screen");
+  const gameScreen = document.getElementById("game-screen");
+  const endScreen = document.getElementById("end-screen");
+  const setupTitle = document.getElementById("setup-title");
+  const flagBadge = document.getElementById("flag-badge");
+  const modeToggle = document.getElementById("mode-toggle");
+  const langToggle = document.getElementById("lang-toggle");
+  const directionToggle = document.getElementById("direction-toggle");
+  const entrDirectionToggle = document.getElementById("entr-direction-toggle");
+  const voiceToggle = document.getElementById("voice-toggle");
+  const categoriesBox = document.getElementById("categories-box");
+  const categoriesHint = document.getElementById("categories-hint");
+  const timeModeToggle = document.getElementById("time-mode-toggle");
+  const fixedTimeRow = document.getElementById("fixed-time-row");
+  const adaptiveTimeRow = document.getElementById("adaptive-time-row");
+  const roundsInput = document.getElementById("rounds-input");
+  const timeInput = document.getElementById("time-input");
+  const baseTimeInput = document.getElementById("base-time-input");
+  const perCharInput = document.getElementById("per-char-input");
+  const startBtn = document.getElementById("start-btn");
+  const loadError = document.getElementById("load-error");
+  const roundCounter = document.getElementById("round-counter");
+  const scoreCounter = document.getElementById("score-counter");
+  const promptLangLabel = document.getElementById("prompt-lang-label");
+  const promptImage = document.getElementById("prompt-image");
+  const promptWord = document.getElementById("prompt-word");
+  const timerFill = document.getElementById("timer-fill");
+  const answerForm = document.getElementById("answer-form");
+  const answerInput = document.getElementById("answer-input");
+  const hintText = document.getElementById("hint-text");
+  const feedback = document.getElementById("feedback");
+  const finalScore = document.getElementById("final-score");
+  const finalScoreSub = document.getElementById("final-score-sub");
+  const againBtn = document.getElementById("again-btn");
+
+  let allWords = [];
+  let selectedGameMode = "german"; // "german": German vocab. "entr": English ↔ Türkçe.
+  let selectedLang = "en";
+  let selectedDirection = "toGerman"; // "toGerman": foreign shown, type German. "fromGerman": reverse.
+  let selectedEntrDirection = "enToTr"; // "enToTr": English shown, type Turkish. "trToEn": reverse.
+  let voiceEnabled = true;
+  let selectedTimeMode = "fixed";
+  let arcadeMode = false;   // auto-advance as soon as the correct answer is typed
+  let imagesEnabled = true;
+  let sfxEnabled = true;
+
+  function bindSettingToggle(btn, label, initial, apply) {
+    let on = initial;
+    btn.addEventListener("click", () => {
+      on = !on;
+      btn.classList.toggle("on", on);
+      btn.textContent = label + ": " + (on ? "on" : "off");
+      apply(on);
+    });
+  }
+  bindSettingToggle(document.getElementById("arcade-btn"), "⚡ Arcade", false, v => { arcadeMode = v; });
+  bindSettingToggle(document.getElementById("images-btn"), "🖼️ Images", true, v => { imagesEnabled = v; });
+  bindSettingToggle(document.getElementById("sfx-btn"), "🔔 Sounds", true, v => { sfxEnabled = v; });
+
+  modeToggle.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-game]");
+    if (!btn || btn.dataset.game === selectedGameMode) return;
+    selectedGameMode = btn.dataset.game;
+    [...modeToggle.children].forEach(b => b.classList.toggle("active", b === btn));
+    const isGerman = selectedGameMode === "german";
+    langToggle.classList.toggle("hidden", !isGerman);
+    directionToggle.classList.toggle("hidden", !isGerman);
+    entrDirectionToggle.classList.toggle("hidden", isGerman);
+    voiceToggle.classList.toggle("hidden", isGerman);
+    setupTitle.textContent = isGerman ? "German Vocab Trainer" : "English–Turkish Vocab Trainer";
+    document.body.dataset.theme = selectedGameMode;
+    flagBadge.textContent = isGerman ? "🇩🇪" : "🇬🇧";
+    selectedCategories.clear();
+    allCategoriesSelected = true;
+    renderCategoryChips();
+  });
+
+  entrDirectionToggle.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-dir]");
+    if (!btn) return;
+    selectedEntrDirection = btn.dataset.dir;
+    [...entrDirectionToggle.children].forEach(b => b.classList.toggle("active", b === btn));
+  });
+
+  voiceToggle.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-voice]");
+    if (!btn) return;
+    voiceEnabled = btn.dataset.voice === "on";
+    [...voiceToggle.children].forEach(b => b.classList.toggle("active", b === btn));
+  });
+
+  langToggle.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-lang]");
+    if (!btn) return;
+    selectedLang = btn.dataset.lang;
+    [...langToggle.children].forEach(b => b.classList.toggle("active", b === btn));
+  });
+
+  directionToggle.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-dir]");
+    if (!btn) return;
+    selectedDirection = btn.dataset.dir;
+    [...directionToggle.children].forEach(b => b.classList.toggle("active", b === btn));
+  });
+
+  timeModeToggle.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-mode]");
+    if (!btn) return;
+    selectedTimeMode = btn.dataset.mode;
+    [...timeModeToggle.children].forEach(b => b.classList.toggle("active", b === btn));
+    fixedTimeRow.classList.toggle("hidden", selectedTimeMode !== "fixed");
+    adaptiveTimeRow.classList.toggle("hidden", selectedTimeMode !== "adaptive");
+  });
+
+  // WORDS_CSV is a baked-in copy of words.csv, kept in sync by build.py.
+  // Embedding it (instead of fetch-ing words.csv) is what lets this file be opened
+  // directly via a file:// URL, since browsers block local file fetches.
+  let selectedCategories = new Set();
+  let allCategoriesSelected = true;
+
+  try {
+    const rows = parseCSV(WORDS_CSV);
+    const header = rows[0].map(h => h.trim());
+    const gi = header.indexOf("german"), ei = header.indexOf("english"),
+          ti = header.indexOf("turkish"), ci = header.indexOf("category"),
+          mi = header.indexOf("emoji");
+    allWords = rows.slice(1).map(r => ({
+      german: (r[gi] || "").trim(),
+      english: (r[ei] || "").trim(),
+      turkish: (r[ti] || "").trim(),
+      category: (r[ci] || "").trim(),
+      emoji: (r[mi] || "").trim(),
+    })).filter(w => w.german || w.english); // rows without German still count for the EN↔TR game
+    renderCategoryChips();
+  } catch (err) {
+    loadError.textContent = "Couldn't parse the embedded word list (" + err.message + ").";
+    loadError.classList.remove("hidden");
+    startBtn.disabled = true;
+  }
+
+  function modePool() {
+    return selectedGameMode === "german"
+      ? allWords.filter(w => w.german)
+      : allWords.filter(w => w.english && w.turkish);
+  }
+
+  function renderCategoryChips() {
+    const pool = modePool();
+    const counts = new Map();
+    for (const w of pool) counts.set(w.category, (counts.get(w.category) || 0) + 1);
+    const cats = [...counts.keys()].sort((a, b) =>
+      (CATEGORY_LABELS[a] || a).localeCompare(CATEGORY_LABELS[b] || b)
+    );
+
+    categoriesBox.innerHTML = "";
+
+    const allChip = makeChip("all", "All", pool.length, true);
+    allChip.classList.add("all-chip");
+    categoriesBox.appendChild(allChip);
+
+    for (const cat of cats) {
+      categoriesBox.appendChild(makeChip(cat, CATEGORY_LABELS[cat] || cat, counts.get(cat), false));
+    }
+    updateCategoriesHint();
+  }
+
+  function makeChip(id, label, count, checked) {
+    const chip = document.createElement("label");
+    chip.className = "category-chip" + (checked ? " checked" : "");
+    chip.dataset.cat = id;
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = checked;
+    const text = document.createElement("span");
+    text.innerHTML = label + ' <span class="count">(' + count + ")</span>";
+    chip.appendChild(cb);
+    chip.appendChild(text);
+    cb.addEventListener("change", () => onCategoryToggle(id, cb.checked, chip));
+    return chip;
+  }
+
+  function onCategoryToggle(id, checked, chip) {
+    if (id === "all") {
+      allCategoriesSelected = checked;
+      selectedCategories.clear();
+      [...categoriesBox.children].forEach(c => {
+        if (c.dataset.cat !== "all") {
+          c.classList.toggle("checked", false);
+          c.querySelector("input").checked = false;
+        }
+      });
+    } else {
+      if (checked) selectedCategories.add(id); else selectedCategories.delete(id);
+      allCategoriesSelected = false;
+      const allChip = categoriesBox.querySelector('[data-cat="all"]');
+      allChip.classList.remove("checked");
+      allChip.querySelector("input").checked = false;
+    }
+    chip.classList.toggle("checked", checked);
+    updateCategoriesHint();
+  }
+
+  function updateCategoriesHint() {
+    const n = selectedWordPool().length;
+    categoriesHint.textContent = n + " word" + (n === 1 ? "" : "s") + " selected";
+  }
+
+  function selectedWordPool() {
+    const pool = modePool();
+    if (allCategoriesSelected) return pool;
+    return pool.filter(w => selectedCategories.has(w.category));
+  }
+
+  // ----- Game state -----
+  const ADAPTIVE_MIN = 2, ADAPTIVE_MAX = 15;
+  let queue = [], attempts = new Map(), seen = new Set(), correctWords = new Set();
+  let allowRetries = true, langKey = "english", langLabel = "English";
+  let direction = "toGerman", promptKey = "english", answerKey = "german", promptLabel = "English", answerLabel = "German";
+  let timeMode = "fixed", fixedTimeLimit = 8, adaptiveBase = 2.5, adaptivePerChar = 0.35;
+  let currentWord = null, roundAnswered = false, roundStart = 0;
+  let timerTimeoutHandle = null;
+
+  function coreLength(text) {
+    let core = (text || "").trim();
+    for (const article of ARTICLES) {
+      if (core.toLowerCase().startsWith(article)) { core = core.slice(article.length); break; }
+    }
+    return core.length;
+  }
+
+  function roundTimeLimit(answerText) {
+    if (timeMode === "fixed") return fixedTimeLimit;
+    const t = adaptiveBase + adaptivePerChar * coreLength(answerText);
+    return Math.min(ADAPTIVE_MAX, Math.max(ADAPTIVE_MIN, t));
+  }
+
+  startBtn.addEventListener("click", () => {
+    if (allWords.length === 0) return;
+    const wordPool = selectedWordPool();
+    if (wordPool.length === 0) {
+      loadError.textContent = "Pick at least one category to play.";
+      loadError.classList.remove("hidden");
+      return;
+    }
+    loadError.classList.add("hidden");
+    ensureAudio();
+    if (selectedGameMode === "german") {
+      langKey = selectedLang === "tr" ? "turkish" : "english";
+      langLabel = selectedLang === "tr" ? "Türkçe" : "English";
+      direction = selectedDirection;
+      promptKey = direction === "toGerman" ? langKey : "german";
+      answerKey = direction === "toGerman" ? "german" : langKey;
+      promptLabel = direction === "toGerman" ? langLabel : "Deutsch";
+      answerLabel = direction === "toGerman" ? "German" : langLabel;
+    } else {
+      direction = selectedEntrDirection;
+      promptKey = direction === "enToTr" ? "english" : "turkish";
+      answerKey = direction === "enToTr" ? "turkish" : "english";
+      promptLabel = direction === "enToTr" ? "English" : "Türkçe";
+      answerLabel = direction === "enToTr" ? "Turkish" : "English";
+    }
+
+    timeMode = selectedTimeMode;
+    fixedTimeLimit = Math.max(1, parseFloat(timeInput.value) || 8);
+    adaptiveBase = Math.max(0, parseFloat(baseTimeInput.value) || 0);
+    adaptivePerChar = Math.max(0, parseFloat(perCharInput.value) || 0);
+
+    const roundsVal = parseInt(roundsInput.value, 10);
+
+    let pool = shuffle(wordPool.slice());
+    allowRetries = !roundsVal || roundsVal >= pool.length;
+    if (roundsVal && roundsVal <= pool.length) {
+      pool = pool.slice(0, roundsVal);
+    } else if (roundsVal) {
+      // More rounds than words: keep appending freshly shuffled cycles.
+      // Clones keep each appearance a separate round for scoring/retries.
+      while (pool.length < roundsVal) {
+        const cycle = shuffle(wordPool.map(w => ({ ...w })));
+        // Don't show the same word twice in a row across the cycle seam.
+        if (cycle.length > 1 && cycle[0].english === pool[pool.length - 1].english) {
+          [cycle[0], cycle[1]] = [cycle[1], cycle[0]];
+        }
+        pool = pool.concat(cycle);
+      }
+      pool = pool.slice(0, roundsVal);
+    }
+
+    queue = pool.slice();
+    attempts = new Map(pool.map(w => [w, 0]));
+    seen = new Set();
+    correctWords = new Set();
+
+    setupScreen.classList.add("hidden");
+    endScreen.classList.add("hidden");
+    gameScreen.classList.remove("hidden");
+    card.classList.add("playing");
+    promptLangLabel.textContent = promptLabel;
+    hintText.textContent = answerKey === "german"
+      ? "Tip: you can type ä/ö/ü as a/o/u, and ß as ss."
+      : answerKey === "turkish"
+        ? "Tip: you can type ç/ş/ğ/ı/ö/ü as c/s/g/i/o/u."
+        : "";
+    nextRound(pool.length);
+  });
+
+  function nextRound(totalRounds) {
+    if (queue.length === 0) { finishSession(); return; }
+    currentWord = queue.shift();
+    roundAnswered = false;
+    seen.add(currentWord);
+
+    roundCounter.textContent = seen.size + " / " + totalRounds;
+    scoreCounter.textContent = "Score: " + correctWords.size;
+    promptWord.textContent = (currentWord.emoji ? currentWord.emoji + "  " : "") + currentWord[promptKey];
+
+    // Show image_cache/<category>/<english slug>.png if it exists; hidden otherwise.
+    promptImage.classList.add("hidden");
+    if (imagesEnabled) {
+      promptImage.onload = () => promptImage.classList.remove("hidden");
+      promptImage.onerror = () => promptImage.classList.add("hidden");
+      promptImage.src = "image_cache/" + currentWord.category + "/"
+        + currentWord.english.toLowerCase().replace(/[\s-]+/g, "_") + ".png";
+    }
+    answerInput.placeholder = "Type the " + answerLabel + " word…";
+    feedback.textContent = "";
+    feedback.className = "feedback";
+    answerInput.value = "";
+    answerInput.disabled = false;
+    answerInput.focus();
+
+    if (voiceEnabled && direction === "enToTr") {
+      speakEnglish(currentWord.english);
+    }
+
+    startTimerBar(roundTimeLimit(currentWord[answerKey]));
+    roundStart = performance.now();
+  }
+
+  function startTimerBar(seconds) {
+    timerFill.style.transition = "none";
+    timerFill.style.width = "100%";
+    void timerFill.offsetWidth; // force reflow
+    timerFill.style.transition = "width " + seconds + "s linear";
+    requestAnimationFrame(() => { timerFill.style.width = "0%"; });
+    clearTimeout(timerTimeoutHandle);
+    timerTimeoutHandle = setTimeout(onTimeout, seconds * 1000);
+  }
+
+  function stopTimerBar() {
+    clearTimeout(timerTimeoutHandle);
+    timerFill.style.transition = "none";
+  }
+
+  // ----- Sounds (synthesized, so no audio files are needed for file:// use) -----
+  let audioCtx = null;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  }
+
+  function playTone(freq, startDelay, duration, type, peak) {
+    const t0 = audioCtx.currentTime + startDelay;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(peak, t0 + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t0);
+    osc.stop(t0 + duration + 0.05);
+  }
+
+  function playCorrectSound() {
+    if (!sfxEnabled) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    playTone(660, 0, 0.15, "sine", 0.25);
+    playTone(880, 0.12, 0.3, "sine", 0.25);
+  }
+
+  function playWrongSound() {
+    if (!sfxEnabled) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    playTone(220, 0, 0.3, "sawtooth", 0.12);
+    playTone(185, 0, 0.3, "sawtooth", 0.12);
+  }
+
+  // ----- Speech (built-in TTS; pronounces English prompts in the EN→TR game) -----
+  const PREFERRED_VOICE_NAMES = ["ava"]; // checked first, in order; add favorites here
+  let englishVoice = null;
+
+  function pickEnglishVoice() {
+    const voices = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith("en"));
+    if (voices.length === 0) return;
+    const score = (v) => {
+      const n = v.name.toLowerCase();
+      let s = 0;
+      const pref = PREFERRED_VOICE_NAMES.findIndex(p => n.includes(p));
+      if (pref !== -1) s += 100 - pref;
+      if (n.includes("premium")) s += 8;
+      if (n.includes("enhanced")) s += 6;
+      if (n.includes("neural") || n.includes("natural")) s += 6;
+      if (v.default) s += 3;
+      if (n.includes("google")) s += 2;
+      return s;
+    };
+    englishVoice = voices.reduce((best, v) => (score(v) > score(best) ? v : best), voices[0]);
+  }
+
+  if ("speechSynthesis" in window) {
+    pickEnglishVoice();
+    // Some browsers (notably Chrome) load the voice list asynchronously.
+    speechSynthesis.addEventListener("voiceschanged", pickEnglishVoice);
+  }
+
+  function speakEnglish(text) {
+    if (!("speechSynthesis" in window)) return;
+    speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    if (englishVoice) utterance.voice = englishVoice;
+    else utterance.lang = "en-US";
+    utterance.rate = 0.9;
+    speechSynthesis.speak(utterance);
+  }
+
+  answerForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    submitAnswer(answerInput.value);
+  });
+
+  // Arcade mode: no Enter needed — advance the moment the typed text matches.
+  answerInput.addEventListener("input", () => {
+    if (!arcadeMode || roundAnswered || !currentWord) return;
+    const guess = normalize(answerInput.value);
+    if (guess.length > 0 && guess === normalize(currentWord[answerKey])) {
+      submitAnswer(answerInput.value);
+    }
+  });
+
+  function submitAnswer(raw) {
+    if (roundAnswered) return;
+    roundAnswered = true;
+    stopTimerBar();
+    const elapsed = (performance.now() - roundStart) / 1000;
+    const correct = normalize(raw).length > 0 && normalize(raw) === normalize(currentWord[answerKey]);
+    recordAttempt(correct);
+    if (correct) {
+      playCorrectSound();
+      feedback.textContent = "Correct! (" + elapsed.toFixed(1) + "s)";
+      feedback.className = "feedback correct";
+    } else {
+      playWrongSound();
+      feedback.textContent = "Wrong. You wrote '" + raw + "', it was: " + currentWord[answerKey];
+      feedback.className = "feedback wrong";
+    }
+    answerInput.disabled = true;
+    // In arcade mode a correct answer flows straight into the next word.
+    const delay = arcadeMode && correct ? 350 : 1300;
+    setTimeout(() => nextRound(currentTotal()), delay);
+  }
+
+  function onTimeout() {
+    if (roundAnswered) return;
+    roundAnswered = true;
+    recordAttempt(false);
+    playWrongSound();
+    feedback.textContent = "Time's up. It was: " + currentWord[answerKey];
+    feedback.className = "feedback wrong";
+    answerInput.disabled = true;
+    setTimeout(() => nextRound(currentTotal()), 1300);
+  }
+
+  function recordAttempt(correct) {
+    const count = (attempts.get(currentWord) || 0) + 1;
+    attempts.set(currentWord, count);
+    if (correct) {
+      correctWords.add(currentWord);
+    } else if (allowRetries && count < MAX_ATTEMPTS) {
+      queue.push(currentWord);
+    }
+  }
+
+  function currentTotal() {
+    return seen.size + queue.length;
+  }
+
+  function finishSession() {
+    gameScreen.classList.add("hidden");
+    endScreen.classList.remove("hidden");
+    card.classList.remove("playing");
+    finalScore.textContent = correctWords.size + "/" + seen.size;
+    const pct = seen.size ? Math.round((correctWords.size / seen.size) * 100) : 0;
+    finalScoreSub.textContent = pct + "% correct this session";
+  }
+
+  againBtn.addEventListener("click", () => {
+    endScreen.classList.add("hidden");
+    setupScreen.classList.remove("hidden");
+  });
+})();
+</script>
+</body>
+</html>
